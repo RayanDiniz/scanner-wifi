@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src https://speed.cloudflare.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#101114">
+  <meta name="description" content="Wi-Fi da ZinidTech: veja as redes por perto, o canal e o sinal de cada uma, o canal mais livre para o seu roteador, os aparelhos ligados na rede, teste ping e velocidade e compartilhe a senha por QR code.">
+  <title>Wi-Fi ZinidTech</title>
+  <link rel="icon" href="./icone.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./css/zt-apps.css">
+  <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+  <div class="zt-app" id="principal">
+    <header class="zt-barra">
+      <h1>Wi-Fi<span class="zt-ponto">.</span></h1>
+      <button class="zt-icone-botao" id="abrir-qr" type="button" aria-label="Compartilhar Wi-Fi por QR code" title="Compartilhar Wi-Fi por QR code"></button>
+      <button class="zt-icone-botao" id="atualizar" type="button" aria-label="Buscar redes de novo" title="Buscar redes de novo"></button>
+    </header>
+
+    <nav class="abas" role="tablist" aria-label="Telas">
+      <button class="aba" role="tab" id="aba-redes" data-tela="redes" aria-selected="true" type="button">Redes</button>
+      <button class="aba" role="tab" id="aba-canais" data-tela="canais" aria-selected="false" type="button">Canais</button>
+      <button class="aba" role="tab" id="aba-aparelhos" data-tela="aparelhos" aria-selected="false" type="button">Aparelhos</button>
+      <button class="aba" role="tab" id="aba-testes" data-tela="testes" aria-selected="false" type="button">Testes</button>
+    </nav>
+
+    <main class="zt-conteudo" id="conteudo">
+      <!-- Aviso quando não é o app Android: o sistema não deixa ler as redes -->
+      <div class="zt-cartao aviso-plataforma" id="aviso-web" hidden>
+        <strong>Redes, canais e aparelhos só no app Android</strong>
+        <p class="zt-apoio">No navegador e no computador o sistema não deixa um app ver as redes Wi-Fi por perto nem os aparelhos da sua rede. Aqui funcionam o teste de velocidade, a latência e o QR code para compartilhar o Wi-Fi.</p>
+        <a class="zt-botao zt-botao--principal" id="baixar-apk" href="https://github.com/RayanDiniz/scanner-wifi/releases/download/teste-atual/WiFi-Android-teste.apk" target="_blank" rel="noopener">Baixar o app Android</a>
+      </div>
+
+      <!-- Problema na busca: permissão, localização ou Wi-Fi desligado -->
+      <div class="zt-cartao aviso-plataforma" id="aviso-busca" hidden>
+        <strong id="aviso-busca-titulo"></strong>
+        <p class="zt-apoio" id="aviso-busca-texto"></p>
+        <button class="zt-botao zt-botao--principal" id="aviso-busca-acao" type="button">Tentar de novo</button>
+      </div>
+
+      <!-- Redes -->
+      <section class="tela" id="tela-redes" role="tabpanel" aria-labelledby="aba-redes">
+        <div class="zt-cartao conectada" id="conectada" hidden></div>
+        <div class="segmentos" id="filtro-banda" role="radiogroup" aria-label="Banda">
+          <button type="button" role="radio" data-banda="" aria-checked="true">Todas</button>
+          <button type="button" role="radio" data-banda="2.4" aria-checked="false">2,4 GHz</button>
+          <button type="button" role="radio" data-banda="5" aria-checked="false">5 GHz</button>
+          <button type="button" role="radio" data-banda="6" aria-checked="false" hidden>6 GHz</button>
+        </div>
+        <p class="zt-apoio resumo-busca" id="resumo-busca" aria-live="polite"></p>
+        <ul class="zt-lista" id="lista-redes" aria-label="Redes por perto"></ul>
+      </section>
+
+      <!-- Canais -->
+      <section class="tela" id="tela-canais" role="tabpanel" aria-labelledby="aba-canais" hidden>
+        <div class="segmentos" id="filtro-canal" role="radiogroup" aria-label="Banda">
+          <button type="button" role="radio" data-banda="2.4" aria-checked="true">2,4 GHz</button>
+          <button type="button" role="radio" data-banda="5" aria-checked="false">5 GHz</button>
+        </div>
+        <div class="zt-cartao recomendacao" id="recomendacao"></div>
+        <div class="zt-cartao bloco">
+          <div class="bloco-topo"><h2 id="grafico-titulo">Redes por canal</h2></div>
+          <div class="grafico" id="grafico" role="img" aria-label="Redes por canal"></div>
+          <p class="zt-apoio" id="grafico-legenda"></p>
+        </div>
+        <div class="zt-cartao bloco">
+          <div class="bloco-topo"><h2>Ocupação de cada canal</h2></div>
+          <ul class="barras" id="barras-canais"></ul>
+        </div>
+      </section>
+
+      <!-- Aparelhos -->
+      <section class="tela" id="tela-aparelhos" role="tabpanel" aria-labelledby="aba-aparelhos" hidden>
+        <div class="zt-cartao bloco">
+          <div class="bloco-topo"><h2>Aparelhos na sua rede</h2></div>
+          <p class="zt-apoio" id="aparelhos-info">Procura quem responde na rede Wi-Fi em que o celular está ligado. Leva uns segundos.</p>
+          <div class="progresso" id="aparelhos-progresso" hidden><span id="aparelhos-barra"></span></div>
+          <button class="zt-botao zt-botao--principal" id="buscar-aparelhos" type="button">Procurar aparelhos</button>
+        </div>
+        <ul class="zt-lista" id="lista-aparelhos" aria-label="Aparelhos encontrados"></ul>
+        <p class="zt-apoio dica" id="aparelhos-dica" hidden>Alguns aparelhos não respondem a ninguém (celulares com a tela apagada, por exemplo) e podem não aparecer. Desde o Android 10 nenhum app sem root consegue ver o endereço MAC dos outros aparelhos.</p>
+      </section>
+
+      <!-- Testes -->
+      <section class="tela" id="tela-testes" role="tabpanel" aria-labelledby="aba-testes" hidden>
+        <div class="zt-cartao bloco velocidade">
+          <div class="bloco-topo"><h2>Velocidade da internet</h2></div>
+          <div class="medidores">
+            <div><span class="zt-rotulo">Download</span><strong id="v-down">–</strong><small>Mbps</small></div>
+            <div><span class="zt-rotulo">Upload</span><strong id="v-up">–</strong><small>Mbps</small></div>
+            <div><span class="zt-rotulo">Latência</span><strong id="v-lat">–</strong><small>ms</small></div>
+          </div>
+          <p class="zt-apoio" id="v-estado" aria-live="polite">Usa o servidor de teste da Cloudflare. No plano de dados, o teste pode gastar até uns 100 MB.</p>
+          <button class="zt-botao zt-botao--principal" id="testar-velocidade" type="button">Testar velocidade</button>
+        </div>
+
+        <div class="zt-cartao bloco">
+          <div class="bloco-topo"><h2>Ping</h2></div>
+          <div class="segmentos destinos" id="destinos" role="radiogroup" aria-label="Destino do ping"></div>
+          <input class="zt-campo" id="destino-outro" type="text" inputmode="url" placeholder="Endereço, ex.: 192.168.0.1 ou google.com" aria-label="Outro destino" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="253" hidden>
+          <div class="medidores ping">
+            <div><span class="zt-rotulo">Média</span><strong id="p-media">–</strong><small>ms</small></div>
+            <div><span class="zt-rotulo">Jitter</span><strong id="p-jitter">–</strong><small>ms</small></div>
+            <div><span class="zt-rotulo">Perda</span><strong id="p-perda">–</strong><small>%</small></div>
+          </div>
+          <div class="sparkline" id="p-grafico" role="img" aria-label="Tempo de cada resposta"></div>
+          <p class="zt-apoio" id="p-estado" aria-live="polite"></p>
+          <button class="zt-botao" id="testar-ping" type="button">Testar ping</button>
+        </div>
+
+        <div class="zt-cartao bloco" id="bloco-historico" hidden>
+          <div class="bloco-topo"><h2>Últimos testes</h2><button class="zt-botao zt-botao--texto" id="limpar-historico" type="button">Limpar</button></div>
+          <ul class="historico" id="historico"></ul>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- QR code para compartilhar o Wi-Fi -->
+  <section class="zt-folha" id="folha-qr" hidden role="dialog" aria-modal="true" aria-labelledby="qr-titulo">
+    <header class="folha-topo">
+      <button class="zt-icone-botao" type="button" data-fechar aria-label="Fechar"></button>
+      <h2 id="qr-titulo">Compartilhar Wi-Fi</h2>
+    </header>
+    <form class="folha-corpo formulario" id="form-qr" autocomplete="off" novalidate>
+      <label>Nome da rede
+        <input class="zt-campo" id="qr-ssid" maxlength="32" required autocapitalize="off" spellcheck="false">
+      </label>
+      <label>Senha
+        <input class="zt-campo" id="qr-senha" type="password" maxlength="63" autocapitalize="off" spellcheck="false">
+      </label>
+      <label class="linha-check"><input type="checkbox" id="qr-mostrar"> Mostrar a senha</label>
+      <label>Segurança
+        <select class="zt-campo" id="qr-tipo">
+          <option value="WPA">WPA, WPA2 ou WPA3</option>
+          <option value="WEP">WEP</option>
+          <option value="nopass">Sem senha</option>
+        </select>
+      </label>
+      <label class="linha-check"><input type="checkbox" id="qr-oculta"> Rede oculta</label>
+      <button class="zt-botao zt-botao--principal" type="submit">Gerar QR code</button>
+      <div class="qr-resultado" id="qr-resultado" hidden>
+        <div class="qr-imagem" id="qr-imagem"></div>
+        <p class="zt-apoio">Aponte a câmera do outro celular para o código para entrar na rede.</p>
+        <button class="zt-botao" id="qr-salvar" type="button">Salvar imagem</button>
+      </div>
+      <p class="zt-apoio">O Android não deixa nenhum app ler a senha salva do Wi-Fi, então digite a senha aqui. Ela não é guardada.</p>
+    </form>
+  </section>
+
+  <script src="./js/zt-comum.js"></script>
+  <script src="./js/vendor/qrcode.js"></script>
+  <script src="./js/rede.js"></script>
+  <script src="./js/velocidade.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>
